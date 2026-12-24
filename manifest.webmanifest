@@ -1,0 +1,19 @@
+{
+  "name": "Explorador do Universo",
+  "short_name": "Explorador",
+  "description": "Aventura espacial com missões da NASA e exploração livre.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#050914",
+  "theme_color": "#071225",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

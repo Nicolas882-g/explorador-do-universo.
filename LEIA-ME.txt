@@ -1,0 +1,21 @@
+EXPLORADOR DO UNIVERSO — PWA
+
+PUBLICAR NO GITHUB PAGES
+1. Crie um repositório público no GitHub, por exemplo: explorador-do-universo.
+2. Envie TODOS os arquivos desta pasta para a raiz do repositório.
+3. Abra Settings > Pages.
+4. Em Build and deployment, selecione Deploy from a branch.
+5. Selecione a branch main e a pasta /(root), depois Save.
+6. Aguarde o GitHub publicar e abra o endereço mostrado em Settings > Pages.
+
+INSTALAR NO ANDROID
+1. Abra o endereço publicado no Chrome.
+2. Toque no menu ⋮.
+3. Escolha "Instalar app" ou "Adicionar à tela inicial".
+
+CONTROLES
+PC: WASD/setas para pilotar; Espaço para pular; botão direito para laser; E para pousar/decolar.
+Celular: controles na tela.
+
+NOTA
+Esta é uma primeira versão jogável/PWA. O GitHub Pages hospeda o jogo; ele não compila um APK.
