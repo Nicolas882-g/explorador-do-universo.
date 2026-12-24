@@ -17,6 +17,16 @@
 #brand{position:absolute;left:14px;top:14px;font-weight:800;letter-spacing:.08em;font-size:13px;color:var(--cyan)}
 #status{position:absolute;right:14px;top:14px;min-width:170px;font-size:12px;line-height:1.6}
 #mission{position:absolute;left:14px;top:62px;max-width:280px;font-size:12px;line-height:1.5}
+#radarPanel{position:absolute;right:14px;top:126px;width:220px;padding:9px 10px 8px}
+#radarTitle{font-size:10px;letter-spacing:.13em;color:#73e8ff;font-weight:800;margin-bottom:6px}
+#radar{display:block;width:100%;height:112px;border:1px solid #4ecde966;border-radius:7px;background:#061326}
+#radarLegend{display:flex;justify-content:space-between;gap:6px;margin-top:6px;font-size:9px;color:#b8d4e8}
+.radarDot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:3px;background:#73e8ff}
+@media (pointer:coarse),(max-width:800px){
+ #radarPanel{top:auto;right:10px;bottom:84px;width:158px;padding:7px}
+ #radar{height:78px}
+ #radarLegend{font-size:8px}
+}
 #hint{position:absolute;left:50%;top:16px;transform:translateX(-50%);font-size:12px;text-align:center;max-width:45vw}
 #bottom{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;text-align:center;white-space:nowrap}
 button{pointer-events:auto;border:1px solid #8beaff88;border-radius:12px;background:#0b2544dd;color:white;font-weight:700;padding:11px 14px;font-size:13px}
@@ -40,6 +50,11 @@ h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#a6f1ff}p{color:#c5d9eb;l
 <div id="hud">
   <div id="brand" class="panel">✦ EXPLORADOR DO UNIVERSO</div>
   <div id="status" class="panel">MODO: <b id="mode">ESPAÇO</b><br>Integridade: <b id="health">100%</b><br>Combustível: <b id="fuel">100%</b></div>
+  <div id="radarPanel" class="panel">
+    <div id="radarTitle">RADAR DE NAVEGAÇÃO</div>
+    <canvas id="radar" width="440" height="224"></canvas>
+    <div id="radarLegend"><span><i class="radarDot"></i>NAVE</span><span>● PLANETA</span><span>◆ DESTINO</span></div>
+  </div>
   <div id="mission" class="panel"><b style="color:#73e8ff">MISSÃO NASA · 01</b><br id="missionText">Etapa 1/4: pilote até o planeta azul indicado no radar.</div>
   <div id="hint" class="panel">WASD / setas: mover · Espaço: pular · Botão direito: laser · E: pousar/decolar</div>
   <div id="bottom" class="panel">NASA · MISSÃO 01 — RECONHECIMENTO DO SETOR KEPLER</div>
@@ -52,7 +67,7 @@ h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#a6f1ff}p{color:#c5d9eb;l
   </div>
   <div id="touchRight"><button id="touchLaser">LASER</button><button data-key="KeyE">AÇÃO</button></div>
 </div>
-<div id="overlay">
+<div id="overlay" style="display:flex;z-index:20;">
   <div id="card">
     <div style="font-size:42px">🚀</div>
     <h1>Explorador do Universo</h1>
@@ -93,7 +108,7 @@ document.querySelectorAll('[data-key]').forEach(b=>{
  const off=e=>{e.preventDefault();keys[k]=false};
  b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off));
 });
-$('start').onclick=()=>{$('overlay').style.display='none';started=true};
+$('start').onclick=()=>{started=true;$('overlay').style.display='none';$('missionText').textContent='Etapa 1/4: pilote até o planeta azul indicado no radar.'};
 $('action').onclick=action;
 const ship={x:150,y:0,vx:0,vy:0,angle:0,fuel:100,hp:100};
 const astronaut={x:220,y:0,vx:0,vy:0,onGround:true,hp:100};
@@ -172,7 +187,35 @@ function update(dt){
  }
  $('mode').textContent=mode==='space'?'ESPAÇO':'PLANETA';$('health').textContent=ship.hp+'%';$('fuel').textContent=Math.round(ship.fuel)+'%';
 }
-function draw(){ctx.clearRect(0,0,W,H);if(mode==='space')drawSpace();else drawPlanet()}
+function drawRadar(){
+ const rc=$('radar').getContext('2d'),rw=$('radar').width,rh=$('radar').height;
+ rc.clearRect(0,0,rw,rh);
+ rc.fillStyle='#061326';rc.fillRect(0,0,rw,rh);
+ rc.strokeStyle='#1b5270';rc.lineWidth=1;
+ for(let x=0;x<=rw;x+=55){rc.beginPath();rc.moveTo(x,0);rc.lineTo(x,rh);rc.stroke()}
+ for(let y=0;y<=rh;y+=56){rc.beginPath();rc.moveTo(0,y);rc.lineTo(rw,y);rc.stroke()}
+ // Radar acompanha a nave e mantém o planeta da missão visível.
+ const range=1500, centerX=rw*.5, centerY=rh*.55;
+ const rel=planet.x-ship.x;
+ const px=centerX+(rel/range)*(rw*.43);
+ const py=centerY+((H*.56-ship.y)/range)*(rh*.38);
+ // Linha de rota até o destino
+ rc.setLineDash([7,7]);rc.strokeStyle='#4b9bb8';rc.beginPath();rc.moveTo(centerX,centerY);rc.lineTo(px,py);rc.stroke();rc.setLineDash([]);
+ // Planeta / objetivo
+ if(px>-20&&px<rw+20&&py>-20&&py<rh+20){
+   rc.beginPath();rc.arc(px,py,13,0,Math.PI*2);rc.fillStyle='#1d82ad';rc.fill();
+   rc.strokeStyle='#7beaff';rc.lineWidth=2;rc.stroke();
+   rc.fillStyle='#b7f5ff';rc.font='bold 17px sans-serif';rc.fillText('◆',px-7,py+6);
+ }
+ // Nave no centro do radar
+ rc.save();rc.translate(centerX,centerY);rc.rotate(0);
+ rc.fillStyle='#ffffff';rc.strokeStyle='#73e8ff';rc.lineWidth=2;
+ rc.beginPath();rc.moveTo(0,-12);rc.lineTo(10,10);rc.lineTo(0,6);rc.lineTo(-10,10);rc.closePath();rc.fill();rc.stroke();rc.restore();
+ rc.fillStyle='#8bb7cf';rc.font='13px sans-serif';rc.fillText('SETOR KEPLER',10,19);
+ const dist=Math.max(0,Math.round(Math.abs(planet.x-ship.x)));
+ rc.fillStyle='#d8f7ff';rc.font='bold 13px sans-serif';rc.textAlign='right';rc.fillText('DIST. '+dist+' u',rw-10,rh-10);rc.textAlign='left';
+}
+function draw(){ctx.clearRect(0,0,W,H);if(mode==='space')drawSpace();else drawPlanet();drawRadar()}
 let last=0;function loop(t){let dt=Math.min((t-last)/1000||0,.033);last=t;if(started)update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
