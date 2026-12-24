@@ -17,6 +17,9 @@
 #brand{position:absolute;left:14px;top:14px;font-weight:800;letter-spacing:.08em;font-size:13px;color:var(--cyan)}
 #status{position:absolute;right:14px;top:14px;min-width:170px;font-size:12px;line-height:1.6}
 #mission{position:absolute;left:14px;top:62px;max-width:280px;font-size:12px;line-height:1.5}
+#missionClock{position:absolute;left:14px;top:158px;min-width:205px;font-size:11px;line-height:1.65}
+#missionClock strong{color:#8defff;font-variant-numeric:tabular-nums}
+#missionClock .late{color:#ffbd73}
 #radarPanel{position:absolute;right:14px;top:126px;width:220px;padding:9px 10px 8px}
 #radarTitle{font-size:10px;letter-spacing:.13em;color:#73e8ff;font-weight:800;margin-bottom:6px}
 #radar{display:block;width:100%;height:112px;border:1px solid #4ecde966;border-radius:7px;background:#061326}
@@ -42,7 +45,11 @@ button:active{transform:scale(.96);background:#164a70}
 h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#a6f1ff}p{color:#c5d9eb;line-height:1.6}
 #start{font-size:16px;padding:13px 25px;background:linear-gradient(90deg,#0879a9,#2655b7);margin-top:8px}
 .small{font-size:12px;color:#91a9c2}
-@media (pointer:coarse),(max-width:800px){#touch,#touchRight{display:flex}#bottom{bottom:130px}#mission{max-width:205px;top:66px}#status{min-width:125px}#hint{top:auto;bottom:190px;max-width:70vw}}
+@media (pointer:coarse),(max-width:800px){
+ #touch,#touchRight{display:flex}#bottom{bottom:130px}#mission{max-width:205px;top:66px}
+ #missionClock{top:166px;left:10px;min-width:150px;padding:7px 9px;font-size:10px}
+ #status{min-width:125px}#hint{top:auto;bottom:190px;max-width:70vw}
+}
 </style>
 </head>
 <body>
@@ -56,6 +63,7 @@ h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#a6f1ff}p{color:#c5d9eb;l
     <div id="radarLegend"><span><i class="radarDot"></i>NAVE</span><span>● PLANETA</span><span>◆ DESTINO</span></div>
   </div>
   <div id="mission" class="panel"><b style="color:#73e8ff">MISSÃO NASA · 01</b><br id="missionText">Etapa 1/4: pilote até o planeta azul indicado no radar.</div>
+  <div id="missionClock" class="panel">TEMPO DA MISSÃO<br>Restante: <strong id="timeLeft">15:00</strong><br>Decorrido: <strong id="timeElapsed">00:00</strong><br>Prazo previsto: 15 minutos</div>
   <div id="hint" class="panel">WASD / setas: mover · Espaço: pular · Botão direito: laser · E: pousar/decolar</div>
   <div id="bottom" class="panel">NASA · MISSÃO 01 — RECONHECIMENTO DO SETOR KEPLER</div>
   <button id="action">Pousar</button>
@@ -88,6 +96,24 @@ h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#a6f1ff}p{color:#c5d9eb;l
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
 let W=innerWidth,H=innerHeight,dpr=1,started=false,mode='space',camera=0,worldTime=0;
+const MISSION_LIMIT=15*60;
+let missionElapsed=0,missionExpired=false;
+function clockText(seconds){
+ const n=Math.max(0,Math.floor(seconds));
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+}
+function updateMissionClock(dt){
+ if(!started||missionDone)return;
+ missionElapsed+=dt;
+ const remaining=Math.max(0,MISSION_LIMIT-missionElapsed);
+ $('timeLeft').textContent=clockText(remaining);
+ $('timeElapsed').textContent=clockText(missionElapsed);
+ $('timeLeft').classList.toggle('late',remaining<=120);
+ if(remaining<=0&&!missionExpired){
+   missionExpired=true;
+   $('missionText').textContent='O prazo previsto terminou. Continue a missão e retorne à nave para transmitir o relatório.';
+ }
+}
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
 const keys={};
@@ -108,7 +134,7 @@ document.querySelectorAll('[data-key]').forEach(b=>{
  const off=e=>{e.preventDefault();keys[k]=false};
  b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off));
 });
-$('start').onclick=()=>{started=true;$('overlay').style.display='none';$('missionText').textContent='Etapa 1/4: pilote até o planeta azul indicado no radar.'};
+$('start').onclick=()=>{started=true;missionElapsed=0;missionExpired=false;$('timeLeft').textContent='15:00';$('timeElapsed').textContent='00:00';$('overlay').style.display='none';$('missionText').textContent='Etapa 1/4: pilote até o planeta azul indicado no radar.'};
 $('action').onclick=action;
 const ship={x:150,y:0,vx:0,vy:0,angle:0,fuel:100,hp:100};
 const astronaut={x:220,y:0,vx:0,vy:0,onGround:true,hp:100};
@@ -118,7 +144,7 @@ function action(){
  if(!started)return;
  if(mode==='space'){
   if(Math.abs(ship.x-planet.x)<planet.r+105 && Math.abs(ship.y-(H*.56))<planet.r+95){mode='planet';astronaut.x=planet.x-55;astronaut.y=H*.70-38;astronaut.onGround=true;camera=astronaut.x- W*.3;landedOnce=true;$('missionText').textContent='Etapa 2/4: investigue a superfície e observe os sinais de vida.'}
- }else{mode='space';ship.x=planet.x-100;ship.y=H*.56-planet.r-55;ship.vx=1.5;ship.vy=-1;missionDone=true;$('missionText').textContent='Relatório transmitido! Missão 01 concluída. Você pode continuar explorando o setor.'}
+ }else{mode='space';ship.x=planet.x-100;ship.y=H*.56-planet.r-55;ship.vx=1.5;ship.vy=-1;missionDone=true;$('missionText').textContent='Relatório transmitido! Missão 01 concluída. Você pode continuar explorando o setor.';$('timeLeft').textContent='CONCLUÍDA';}
 }
 function fire(){if(laserCooldown>0)return;laserCooldown=.28;shots.push({x:astronaut.x+25,y:astronaut.y-18,vx:9,life:70})}
 function spawnAlien(){if(aliens.length<5)aliens.push({x:astronaut.x+260+Math.random()*300,y:H*.70-26,alive:true,phase:Math.random()*6})}
@@ -162,6 +188,7 @@ function drawPlanet(){
 }
 function update(dt){
  worldTime+=dt;laserCooldown=Math.max(0,laserCooldown-dt);
+ updateMissionClock(dt);
  if(mode==='space'){
   const ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
   ship.vx+=ax*260*dt;ship.vy+=ay*260*dt;ship.vx*=Math.pow(.985,dt*60);ship.vy*=Math.pow(.985,dt*60);
